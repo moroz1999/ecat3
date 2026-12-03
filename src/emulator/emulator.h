@@ -133,7 +133,7 @@ private:
 #if USE_QT_THREADING
     EmuThread* emulationThread = nullptr;
     EmuThread* renderThread = nullptr;
-#else
+#elif !defined(SINGLE_THREAD)
     std::thread emulationThread;
     std::thread renderThread;
 #endif
@@ -372,6 +372,12 @@ public:
     void stop_video();
 
     void run();
+#if defined(SINGLE_THREAD)
+    //A build without threads: run() only sets the machine up, and the frontend
+    //calls this for every frame it shows. Runs the machine for that much wall
+    //time and draws it; false when there is no machine running
+    bool step(unsigned int elapsed_us);
+#endif
 
     // SURFACE * get_surface();
     void get_screen_constraints(unsigned int * sx, unsigned int * sy);

@@ -22,17 +22,31 @@ add_compile_definitions(WASM_BUILD)
 add_compile_definitions(FORCE_STD_THREADING)
 add_compile_definitions(USE_MINI_INI)
 
+# Threads need SharedArrayBuffer, and so a cross-origin isolated page. Without
+# them the module runs on any page, which drives the machine itself by calling
+# wasm_step() on every animation frame. The page of this directory needs threads
+option(WASM_THREADS "Run the machine in threads of its own" ON)
+
 # Emscripten compiler/linker flags
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -pthread")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -fexceptions")
+if(WASM_THREADS)
+    set(THREAD_FLAGS "-pthread")
+    set(THREAD_LINK_FLAGS "-pthread -sPTHREAD_POOL_SIZE=3")
+    set(THREAD_EXPORTS "")
+else()
+    add_compile_definitions(SINGLE_THREAD)
+    set(THREAD_FLAGS "")
+    set(THREAD_LINK_FLAGS "")
+    set(THREAD_EXPORTS ",'_wasm_step'")
+endif()
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${THREAD_FLAGS}")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${THREAD_FLAGS} -fexceptions")
 
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
-    -pthread \
-    -sPTHREAD_POOL_SIZE=3 \
+    ${THREAD_LINK_FLAGS} \
     -sALLOW_MEMORY_GROWTH=1 \
     -sFORCE_FILESYSTEM=1 \
     -sEXPORTED_RUNTIME_METHODS=['FS','ccall','cwrap'] \
-    -sEXPORTED_FUNCTIONS=['_main','_wasm_key_event','_wasm_mouse_event','_wasm_mouse_state','_wasm_key_event_id','_wasm_key_click_mode','_wasm_key_ids','_wasm_keyboard_picture','_wasm_keys_pressed','_wasm_leds_dark','_wasm_led_keys','_wasm_kbd_reset_count','_wasm_load_machine','_wasm_machine_base','_wasm_machine_title','_wasm_machine_selfcontained','_wasm_last_error','_wasm_load_file','_wasm_system_files','_wasm_open_file','_wasm_fdd_info','_wasm_fdd_eject','_wasm_fdd_protect','_wasm_fdd_save','_wasm_hdd_info','_wasm_hdd_load','_wasm_hdd_eject','_wasm_hdd_protect','_wasm_hdd_save','_wasm_disks_prepare','_wasm_disk_set_entry','_wasm_disk_remember','_wasm_disk_default','_wasm_disk_key','_wasm_host_file_create','_wasm_host_file_box','_wasm_host_file_release','_wasm_device_options','_wasm_set_device_option','_wasm_tape_info','_wasm_tape_load','_wasm_tape_control','_wasm_tape_save','_wasm_md2html','_wasm_reset','_wasm_set_volume','_wasm_set_key_remap','_wasm_set_speed','_wasm_set_frame_blending','_wasm_set_persistence','_wasm_set_muted','_wasm_get_screen_width','_wasm_get_screen_height','_malloc','_free'] \
+    -sEXPORTED_FUNCTIONS=['_main','_wasm_key_event','_wasm_mouse_event','_wasm_mouse_state','_wasm_key_event_id','_wasm_key_click_mode','_wasm_key_ids','_wasm_keyboard_picture','_wasm_keys_pressed','_wasm_leds_dark','_wasm_led_keys','_wasm_kbd_reset_count','_wasm_load_machine','_wasm_machine_base','_wasm_machine_title','_wasm_machine_selfcontained','_wasm_last_error','_wasm_load_file','_wasm_system_files','_wasm_open_file','_wasm_fdd_info','_wasm_fdd_eject','_wasm_fdd_protect','_wasm_fdd_save','_wasm_hdd_info','_wasm_hdd_load','_wasm_hdd_eject','_wasm_hdd_protect','_wasm_hdd_save','_wasm_disks_prepare','_wasm_disk_set_entry','_wasm_disk_remember','_wasm_disk_default','_wasm_disk_key','_wasm_host_file_create','_wasm_host_file_box','_wasm_host_file_release','_wasm_device_options','_wasm_set_device_option','_wasm_tape_info','_wasm_tape_load','_wasm_tape_control','_wasm_tape_save','_wasm_md2html','_wasm_reset','_wasm_set_volume','_wasm_set_key_remap','_wasm_set_speed','_wasm_set_frame_blending','_wasm_set_persistence','_wasm_set_muted','_wasm_get_screen_width','_wasm_get_screen_height','_malloc','_free'${THREAD_EXPORTS}] \
     -sMODULARIZE=1 \
     -sEXPORT_NAME=EmuModule \
     -sENVIRONMENT=web,worker \

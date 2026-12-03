@@ -1085,6 +1085,8 @@ void Emulator::run()
 
 #if USE_QT_THREADING
         emulationThread = EmuThread::create([this]() {
+#elif defined(SINGLE_THREAD)
+        const auto setup = [this]() {
 #else
         emulationThread = std::thread([this]() {
 #endif
@@ -1203,6 +1205,10 @@ void Emulator::run()
             m_machine_frame_clock = clock_counter;
             m_ready = true;
 
+#if defined(SINGLE_THREAD)
+        };
+        setup();
+#else
 #if USE_QT_THREADING
             QElapsedTimer timer;
             timer.start();
@@ -1391,8 +1397,32 @@ void Emulator::run()
             timeEndPeriod(1);
 #endif
         });
+#endif // SINGLE_THREAD
     }
 }
+
+#if defined(SINGLE_THREAD)
+bool Emulator::step(unsigned int elapsed_us)
+{
+    if (!loaded || !m_running || !m_ready) return false;
+    //See the emulation loop of run()
+    try {
+        timer_proc(slice_ticks(elapsed_us));
+    } catch (const std::exception &ex) {
+        busy = false;
+        set_machine_error(ex.what(), true);
+        m_running = false;
+        return false;
+    } catch (...) {
+        busy = false;
+        set_machine_error("unknown exception in the emulation loop", true);
+        m_running = false;
+        return false;
+    }
+    render_screen();
+    return true;
+}
+#endif
 
 void Emulator::stop_emulation()
 {
@@ -1414,7 +1444,7 @@ void Emulator::stop_emulation()
             delete emulationThread;
             emulationThread = nullptr;
         }
-#else
+#elif !defined(SINGLE_THREAD)
         if (renderThread.joinable()) {
             renderThread.join();
         }
@@ -2633,7 +2663,7 @@ void Emulator::setThreadPriority(bool timeCritical) {
     } else {
         SetThreadPriority(thread, THREAD_PRIORITY_HIGHEST);
     }
-#else
+#elif !defined(SINGLE_THREAD)
     pthread_t thread = pthread_self();
     struct sched_param param;
     int policy;

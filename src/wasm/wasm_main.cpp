@@ -593,6 +593,18 @@ const char* wasm_led_keys()
     return result.c_str();
 }
 
+#if defined(SINGLE_THREAD)
+// The build without threads (WASM_THREADS=OFF): the page calls this on every
+// animation frame with the microseconds since the previous one. 0 when the
+// machine is not running, or has stopped on an error
+EMSCRIPTEN_KEEPALIVE
+int wasm_step(int elapsed_us)
+{
+    if (!g_emulator || elapsed_us < 0) return 0;
+    return g_emulator->step(static_cast<unsigned int>(elapsed_us)) ? 1 : 0;
+}
+#endif
+
 EMSCRIPTEN_KEEPALIVE
 void wasm_reset(int cold)
 {
