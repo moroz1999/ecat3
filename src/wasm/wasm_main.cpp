@@ -629,6 +629,28 @@ void wasm_set_muted(int muted)
     }
 }
 
+static std::vector<uint8_t> g_native_screen;
+
+//Takes the native screenshot of the running machine: the screen memory and the
+//video registers of its display. The bytes stay at the address until the next call
+EMSCRIPTEN_KEEPALIVE
+const uint8_t* wasm_native_screen()
+{
+    g_native_screen.clear();
+    if (g_emulator && g_emulator->loaded && g_emulator->dm != nullptr) {
+        if (auto * display = dynamic_cast<GenericDisplay*>(g_emulator->dm->get_device_by_name("display", false)))
+            g_native_screen = display->native_screen();
+    }
+    return g_native_screen.data();
+}
+
+//The size of the native screenshot taken last, 0 when there was none
+EMSCRIPTEN_KEEPALIVE
+int wasm_native_screen_size()
+{
+    return static_cast<int>(g_native_screen.size());
+}
+
 EMSCRIPTEN_KEEPALIVE
 int wasm_get_screen_width()
 {

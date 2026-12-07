@@ -1235,6 +1235,9 @@ public:
     virtual bool own_frames() const { return false; }
     //Called by the emulator for a display that has no frames of its own
     void machine_frame() { frame_complete(); }
+    //The screen memory and the video registers as the machine holds them (a
+    //native screenshot); empty for a display that has none
+    virtual std::vector<uint8_t> native_screen() { return {}; }
     bool was_updated;               //Means we need to send surface to screen
 
     //The frame rate of the machine as an exact fraction, for a display that

@@ -523,3 +523,11 @@ ComputerDevice * create_agat_7_display(InterfaceManager *im, EmulatorConfigDevic
 {
     return new Agat7Display(im, cd);
 }
+
+std::vector<uint8_t> Agat7Display::native_screen()
+{
+    std::vector<uint8_t> screen = {7, static_cast<uint8_t>(previous_mode), 0, 0};
+    for (unsigned i = 0; i < page_size; i++)
+        screen.push_back(m_memory->get_direct(base_address + i));
+    return screen;
+}

@@ -63,6 +63,8 @@ protected:
     uint8_t convert_font(unsigned chr, unsigned line) const;
 
 public:
+    //The model, the mode port, the palette, the Apple II switches, then the memory the mode shows
+    std::vector<uint8_t> native_screen() override;
     Agat7Display(InterfaceManager *im, EmulatorConfigDevice *cd);
 
     void set_renderer(VideoRenderer &vr) override;

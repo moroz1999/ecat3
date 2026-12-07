@@ -718,3 +718,37 @@ ComputerDevice * create_agat_9_display(InterfaceManager *im, EmulatorConfigDevic
 {
     return new Agat9Display(im, cd);
 }
+
+std::vector<uint8_t> Agat9Display::native_screen()
+{
+    const unsigned pallette = ((m_pal->get_buffer()[1] & 1) << 1) | (m_pal->get_buffer()[0] & 1);
+    const bool apple = (m_pa->get_value() & 1) == 0;
+    const unsigned switches = apple ? (1 | (m_a2_text << 1) | (m_a2_mixed << 2) | (m_a2_page << 3)) : 0;
+    std::vector<uint8_t> screen = {9, static_cast<uint8_t>(previous_mode), static_cast<uint8_t>(pallette), static_cast<uint8_t>(switches)};
+    const auto take = [&](unsigned from, unsigned size) {
+        for (unsigned i = 0; i < size; i++)
+            screen.push_back(m_memory->get_direct(from + i));
+    };
+    if (apple) {
+        // The text page and the graphics page the switches choose
+        take(m_a2_page == 0 ? 0x400 : 0x800, 1024);
+        take(m_a2_page == 0 ? 0x2000 : 0x4000, 8192);
+        return screen;
+    }
+    switch (mode) {
+        case 0x02:
+        case 0x82:
+            take(base_address, 2048);
+            break;
+        case 0x01:
+        case 0x81:
+        case 0x03:
+            take(_memory_bank << 13, 8192);
+            break;
+        default:
+            // Even lines in one bank, odd lines in the next
+            take((_memory_bank & 0xE) << 13, 16384);
+            break;
+    }
+    return screen;
+}
